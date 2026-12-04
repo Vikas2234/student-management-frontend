@@ -6,15 +6,23 @@ import {
   useState
 } from "react";
 
+import { useDispatch } from "react-redux";
+
 import {
   loginUser,
   logoutUser,
   getCurrentUser
 } from "../services/authApi";
 
+import {
+  clearStudentState
+} from "../redux/slices/studentSlice";
+
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const dispatch = useDispatch();
+
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState("");
@@ -30,6 +38,10 @@ export function AuthProvider({ children }) {
         );
 
         if (!controller.signal.aborted) {
+          if (!currentUser) {
+            dispatch(clearStudentState());
+          }
+
           setUser(currentUser);
         }
       } catch (error) {
@@ -43,9 +55,8 @@ export function AuthProvider({ children }) {
       }
     }
 
-    checkSession();
-
     function handleUnauthorized() {
+      dispatch(clearStudentState());
       setUser(null);
     }
 
@@ -53,6 +64,8 @@ export function AuthProvider({ children }) {
       "auth:unauthorized",
       handleUnauthorized
     );
+
+    checkSession();
 
     return () => {
       controller.abort();
@@ -62,22 +75,27 @@ export function AuthProvider({ children }) {
         handleUnauthorized
       );
     };
-  }, [retry]);
+  }, [retry, dispatch]);
 
   function retrySession() {
     setSessionError("");
     setLoading(true);
-    setRetry((previous) => previous + 1);
+    setRetry(previous => previous + 1);
   }
 
   async function login(credentials) {
     const result = await loginUser(credentials);
+
+    dispatch(clearStudentState());
     setUser(result.user);
+
     return result;
   }
 
   async function logout() {
     await logoutUser();
+
+    dispatch(clearStudentState());
     setUser(null);
   }
 
